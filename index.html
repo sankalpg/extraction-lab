@@ -240,7 +240,7 @@ footer{color:var(--ink3);font-size:12.5px;padding:0 0 40px}
 
       <h3>3. Water flow</h3>
       <p><b>Espresso.</b> Flow follows Darcy's law with permeability rising with the square of grind size, so flow scales with pressure and d² and falls with dose and water viscosity. The puck holds about 0.9 g of water per g of coffee and is treated as two mixed cells in series, which reproduces the measured exponential fall in stream strength [4]. <span class="tag m">Measured</span>Cameron and colleagues showed that yield does not keep rising as you grind finer: below a point the bed partly clogs, flow becomes uneven and yield drops, which is why coarser, lower-dose, lower-pressure shots can extract well and more reproducibly [3]. <span class="tag a">Assumption</span>The simulator copies this with a simple clogging index that locks away part of the bed when the grind is too fine for the pressure. Pre-infusion softens it.</p>
-      <p><b>Pour-over.</b> The slurry is one well-mixed volume. Grounds hold about 2 g of water per g of coffee, your pours add water, and gravity drains it at a rate that grows with d² and the depth of water. <span class="tag a">Assumption</span>The bloom is modelled as a wetting delay plus a penalty when water rushes through gassy, freshly wetted grounds. No published quantitative model of the bloom was found, so treat its effect size as a guess. Agitation speeds up surface extraction, in the spirit of the pour-height study in [14].</p>
+      <p><b>Pour-over.</b> The brew ends when the water has drained, so the chart stops there. To keep water and coffee together longer, grind finer, pour more slowly, or close the valve as on a steep-and-release brewer. The slurry is one well-mixed volume. Grounds hold about 2 g of water per g of coffee, your pours add water, and gravity drains it at a rate that grows with d² and the depth of water. <span class="tag a">Assumption</span>The bloom is modelled as a wetting delay plus a penalty when water rushes through gassy, freshly wetted grounds. No published quantitative model of the bloom was found, so treat its effect size as a guess. Agitation speeds up surface extraction, in the spirit of the pour-height study in [14].</p>
       <p><b>Immersion.</b> All the water meets all the coffee at once, which is exactly Moroney's well-mixed case [2]. The cup is the liquid you can pour off.</p>
 
       <h3>4. Where to stop</h3>
@@ -376,7 +376,7 @@ footer{color:var(--ink3);font-size:12.5px;padding:0 0 40px}
     var method = p.method;
     var N = method === 'espresso' ? TUNE.cells : 1;
     var dt = method === 'espresso' ? 0.02 : 0.05;
-    var tMax = p.tMax || (method === "espresso" ? 60 : method === "pourover" ? 420 : 600);
+    var tMax = p.tMax || (method === "espresso" ? 60 : method === "pourover" ? 900 : 600);
     var recEvery = method === 'espresso' ? 0.25 : 1;
 
     // solids per cell (g), fast and slow pools
@@ -450,11 +450,13 @@ footer{color:var(--ink3);font-size:12.5px;padding:0 0 40px}
       } else if (method === 'pourover') {
         for (k = 0; k < po.pours.length; k++) if (t >= po.pours[k].t0 && t < po.pours[k].t1) Qin = po.pours[k].rate;
         var free = V - po.retain;
-        if (free > 0) Qout = Math.min(free / dt, po.Qd * (0.25 + 0.75 * Math.sqrt(clamp(free / 150, 0, 1))));
+        var held = t < (p.holdUntil || 0);
+        if (free > 0 && !held) Qout = Math.min(free / dt, po.Qd * (0.25 + 0.75 * Math.sqrt(clamp(free / 150, 0, 1))));
         if (t < po.bloomEnd) phase = 'Bloom';
         else if (t < po.pourEnd) phase = 'Pouring';
+        else if (held) phase = 'Steeping';
         else if (Qout > 0.02) phase = 'Drawdown';
-        else { phase = 'Done'; if (drainedAt === null) drainedAt = t; }
+        else { phase = 'Drained'; if (drainedAt === null) drainedAt = t; }
       } else {
         if (s === 0) { V = dose * p.ratio; waterIn = V; }
         phase = 'Steeping';
@@ -564,14 +566,15 @@ var FIELDS = {
   bloomWater:{label:'Bloom water',unit:' × dose',min:0,max:4,step:.5,only:'pourover',hint:function(p){return p.bloomWater?Math.round(p.bloomWater*p.dose)+' g of water':'No bloom';}},
   bloomTime:{label:'Bloom time',unit:' s',min:10,max:60,step:5,only:'pourover'},
   pours:{label:'Pours after bloom',unit:'',min:1,max:6,step:1,only:'pourover'},
-  pourEnd:{label:'All water in by',unit:' s',min:40,max:240,step:5,only:'pourover'}
+  pourEnd:{label:'All water in by',unit:' s',min:40,max:300,step:5,only:'pourover'},
+  holdUntil:{label:'Valve closed until',unit:' s',min:0,max:480,step:10,only:'pourover',hint:function(p){return p.holdUntil?'Steep and release, like a Clever or Switch brewer':'0 = open dripper, water drains freely';}}
 };
-var ORDER = ['dose','grind','temp','pressure','preinfusion','ratio','bloomWater','bloomTime','pours','pourEnd'];
+var ORDER = ['dose','grind','temp','pressure','preinfusion','ratio','bloomWater','bloomTime','pours','pourEnd','holdUntil'];
 function grindWord(p){var d=p.grind;return d<260?'Very fine espresso':d<340?'Espresso':d<460?'Coarse espresso, moka':d<620?'Medium-fine':d<820?'Medium, typical pour-over':d<1050?'Medium-coarse':'Coarse, French press';}
 
 var DEFAULTS = {
   espresso:{method:'espresso',dose:18,grind:300,temp:93,pressure:9,preinfusion:0,roast:'medium',agitation:'medium',_t:27},
-  pourover:{method:'pourover',dose:20,ratio:16,grind:600,temp:94,bloomWater:2.5,bloomTime:40,pours:3,pourEnd:120,agitation:'medium',roast:'medium',_t:1e9},
+  pourover:{method:'pourover',dose:20,ratio:16,grind:600,temp:94,bloomWater:2.5,bloomTime:40,pours:3,pourEnd:120,holdUntil:0,agitation:'medium',roast:'medium',_t:1e9},
   immersion:{method:'immersion',dose:30,ratio:16,grind:700,temp:94,agitation:'medium',roast:'medium',_t:300}
 };
 var PRESETS = {
@@ -589,7 +592,8 @@ var PRESETS = {
     ['Fine and slow',{grind:500}],
     ['Coarse and fast',{grind:950}],
     ['Cooler water',{temp:85}],
-    ['Many small pours',{pours:6,pourEnd:180,agitation:'high'}]
+    ['Many small pours',{pours:6,pourEnd:180,agitation:'high'}],
+    ['Steep and release',{grind:650,bloomWater:0,pours:1,pourEnd:40,holdUntil:180}]
   ],
   immersion:[
     ['French press, 5 min',{}],
@@ -857,7 +861,7 @@ function drawVerdict(){
   var col,icon,title,text,mg=p.method==='espresso'?.5:.1;
   if(cm<0.5){col='var(--other)';icon='…';title='Nothing in the cup yet';text='Water is still wetting the grounds. Move time forward.';}
   else if(ey<18){col='var(--warn)';icon='▲';title='Under-extracted: keep going';text='Acids and bright aromatics are well ahead of the sweet and heavy compounds, so the cup leans sour and thin.';
-    if(i===sim.t.length-1||(p.method==='pourover'&&sim.phase[i]==='Done'))text+=' This recipe never gets further. Grind finer, use hotter water or extend contact time.';}
+    if(i===sim.t.length-1||(p.method==='pourover'&&sim.phase[i]==='Drained'))text+=(p.method==='pourover'?' The brew ends here because all the water has drained through, so there is nothing left to extract with.':' This recipe never gets further.')+' Try one of the fixes on the right.';}
   else if(ey<=22){col='var(--good)';icon='✓';title='In the window: a good place to stop';text='Sweet and body compounds have caught up with the acids, and the slow harsh bitters are still mostly in the grounds.';}
   else {col='var(--crit)';icon='✕';title='Over-extracted: you went past the window';text='The stream is now mostly slow, harsh bitter and astringent compounds diluted in water. Stop earlier or grind coarser.';}
   if(cm>=0.5){ if(tds>hi+mg)text+=' Strength is high for this method ('+tds.toFixed(2)+'% TDS).'+(p.method==='espresso'?'':' Use more water or a little bypass.');
@@ -868,7 +872,16 @@ function drawVerdict(){
   v.appendChild(b);v.appendChild(mid);
   var btn=el('button','btn primary');btn.type='button';
   if(sim.win){btn.textContent='Jump to the sweet spot ('+fmtTime(sim.t[sim.win.mid])+')';btn.onclick=function(){setIndex(sim.win.mid);};}
-  else{btn.textContent='No sweet spot with this recipe';btn.disabled=true;btn.style.opacity=.6;}
+  else{
+    btn=el('div');btn.style.cssText='display:flex;flex-wrap:wrap;gap:6px;max-width:300px;justify-content:flex-end';
+    var under=sim.ey[sim.ey.length-1]<18;
+    var fixes=under?[['Grind finer','grind',p.method==='espresso'?-20:-100],['Hotter water','temp',4]]:[['Grind coarser','grind',p.method==='espresso'?20:100]];
+    if(under&&p.method==='pourover')fixes.push(['Keep water in longer','holdUntil',60]);
+    fixes.forEach(function(f){var f0=FIELDS[f[1]],nv=Math.max(val(f0,'min',p),Math.min(val(f0,'max',p),(f[1]==='holdUntil'&&!p.holdUntil?Math.round(sim.t[sim.t.length-1]/10)*10-60:p[f[1]])+f[2]));
+      if(nv===p[f[1]])return;var b2=el('button','btn primary',f[0]);b2.type='button';
+      b2.onclick=function(){p[f[1]]=nv;p._t=1e9;buildControls();run(true);if(state.sim.win)setIndex(state.sim.win.mid);};btn.appendChild(b2);});
+    if(!btn.children.length)btn.appendChild(el('span','sub','No sweet spot with this recipe'));
+  }
   v.appendChild(btn);
 }
 

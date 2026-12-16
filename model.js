@@ -87,7 +87,7 @@
     var method = p.method;
     var N = method === 'espresso' ? TUNE.cells : 1;
     var dt = method === 'espresso' ? 0.02 : 0.05;
-    var tMax = p.tMax || (method === "espresso" ? 60 : method === "pourover" ? 420 : 600);
+    var tMax = p.tMax || (method === "espresso" ? 60 : method === "pourover" ? 900 : 600);
     var recEvery = method === 'espresso' ? 0.25 : 1;
 
     // solids per cell (g), fast and slow pools
@@ -161,11 +161,13 @@
       } else if (method === 'pourover') {
         for (k = 0; k < po.pours.length; k++) if (t >= po.pours[k].t0 && t < po.pours[k].t1) Qin = po.pours[k].rate;
         var free = V - po.retain;
-        if (free > 0) Qout = Math.min(free / dt, po.Qd * (0.25 + 0.75 * Math.sqrt(clamp(free / 150, 0, 1))));
+        var held = t < (p.holdUntil || 0);
+        if (free > 0 && !held) Qout = Math.min(free / dt, po.Qd * (0.25 + 0.75 * Math.sqrt(clamp(free / 150, 0, 1))));
         if (t < po.bloomEnd) phase = 'Bloom';
         else if (t < po.pourEnd) phase = 'Pouring';
+        else if (held) phase = 'Steeping';
         else if (Qout > 0.02) phase = 'Drawdown';
-        else { phase = 'Done'; if (drainedAt === null) drainedAt = t; }
+        else { phase = 'Drained'; if (drainedAt === null) drainedAt = t; }
       } else {
         if (s === 0) { V = dose * p.ratio; waterIn = V; }
         phase = 'Steeping';
