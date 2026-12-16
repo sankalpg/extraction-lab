@@ -117,6 +117,11 @@ details summary{cursor:pointer;font-weight:600}
 .science p,.science li{color:var(--ink2);max-width:80ch}
 .science h3{font-size:16px;margin-top:14px}
 .eq{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:13px;overflow:auto;color:var(--ink)}
+.lit{margin-top:14px;border-top:1px solid var(--line);padding-top:12px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 20px;font-size:13px;color:var(--ink2)}
+.lit h4{margin:0 0 4px;font:600 12px Inter,system-ui,sans-serif;letter-spacing:.04em;text-transform:uppercase;color:var(--ink)}
+.lit ul{margin:0;padding-left:18px}.lit li{margin-bottom:5px}
+.lit .cap{grid-column:1/-1;font-size:12px;color:var(--ink3)}
+@media(max-width:820px){.lit{grid-template-columns:1fr}}
 .tag{display:inline-block;font-size:11px;font-weight:600;border-radius:4px;padding:1px 6px;border:1px solid var(--line);color:var(--ink2);margin-right:6px;white-space:nowrap}
 .tag.m{border-color:var(--good);color:var(--ink)}
 .tag.a{border-color:var(--warn);color:var(--ink)}
@@ -166,6 +171,7 @@ footer{color:var(--ink3);font-size:12.5px;padding:0 0 40px}
           <input type="range" id="time" min="0" max="100" step="1" value="0" aria-label="Brew time">
           <span class="clock" id="clock">0:00</span>
         </div>
+        <div class="lit" id="lit-main"></div>
       </section>
 
       <div class="two">
@@ -174,11 +180,13 @@ footer{color:var(--ink3);font-size:12.5px;padding:0 0 40px}
           <p class="sub">Share of dissolved solids by compound group. Compare the whole cup with what is arriving right now.</p>
           <div id="stacks"></div>
           <div class="legend" id="stackLegend" style="margin-top:12px"></div>
+          <div class="lit" id="lit-stack" style="grid-template-columns:1fr"></div>
         </section>
         <section class="card">
           <h2>Flavour balance</h2>
           <p class="sub">An illustrative reading of the cup at this moment. The tick marks a balanced cup. This is a heuristic, not a sensory measurement.</p>
           <div id="flavour"></div>
+          <div class="lit" id="lit-flav" style="grid-template-columns:1fr"></div>
         </section>
       </div>
 
@@ -187,11 +195,13 @@ footer{color:var(--ink3);font-size:12.5px;padding:0 0 40px}
           <h2>Brewing control chart</h2>
           <p class="sub">Strength against extraction yield. The line is the path of this brew, the dot is now, and the box is the target zone.</p>
           <div class="chartbox"><svg id="bccChart" role="img" aria-label="Brewing control chart: strength versus extraction yield"></svg></div>
+          <div class="lit" id="lit-bcc" style="grid-template-columns:1fr"></div>
         </section>
         <section class="card">
           <h2 id="streamTitle">Strength of the liquid leaving the bed</h2>
           <p class="sub" id="streamSub">The first drops are syrupy and the last are close to water. This is the blonding you see in an espresso stream.</p>
           <div class="chartbox"><svg id="streamChart" role="img" aria-label="Line chart of the concentration of the liquid over time"></svg></div>
+          <div class="lit" id="lit-stream" style="grid-template-columns:1fr"></div>
         </section>
       </div>
 
@@ -246,7 +256,7 @@ footer{color:var(--ink3);font-size:12.5px;padding:0 0 40px}
 
     <div class="card">
       <h2>Sources</h2>
-      <ol class="refs">
+      <ol class="refs" id="refs">
         <li>Moroney, Lee, O'Brien, Suijver, Marra (2015). <a href="https://pure.ul.ie/en/publications/modelling-of-coffee-extraction-during-brewing-using-multiscale-me/">Modelling of coffee extraction during brewing using multiscale methods: an experimentally validated model</a>. Chemical Engineering Science.</li>
         <li>Moroney, Lee, O'Brien, Suijver, Marra (2016). <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC4986356">Coffee extraction kinetics in a well mixed system</a>. Journal of Mathematics in Industry.</li>
         <li>Cameron, Morisco, Hofstetter, Uman, Wilkinson, Kennedy, Fontenot, Lee, Hendon, Foster (2020). <a href="https://www.osti.gov/pages/servlets/purl/1973594">Systematically improving espresso: insights from mathematical modeling and experiment</a>. Matter.</li>
@@ -672,6 +682,8 @@ function lineChart(svg,o){
     if(x1-x0>ph.name.length*6.4+8)s+='<text class="lbl" x="'+((x0+x1)/2)+'" y="18" text-anchor="middle">'+ph.name+'</text>';});}
   o.series.forEach(function(se){ if(se.hidden)return; var d='';for(var i=0;i<o.x.length;i++){d+=(i?'L':'M')+X(o.x[i]).toFixed(1)+' '+Y(se.y[i]).toFixed(1);}
     s+='<path d="'+d+'" fill="none" stroke="'+se.color+'" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>';});
+  if(o.ref){var rd='',pen=false,lx=0,ly=0;for(var q=0;q<o.x.length;q++){var rv=o.ref.y[q];if(!(rv>=0)){pen=false;continue;}var rx=X(o.x[q]),ry=Y(rv);rd+=(pen?'L':'M')+rx.toFixed(1)+' '+ry.toFixed(1);if(!pen||rv>yMax*.45){lx=rx;ly=ry;}pen=true;}
+    s+='<path d="'+rd+'" fill="none" stroke="var(--ink2)" stroke-width="1.5" stroke-dasharray="5 4"/><text class="lbl" x="'+(lx+8)+'" y="'+(ly+4)+'">'+o.ref.label+'</text>';}
   s+='<g class="cursor"><line y1="'+(m.t-4)+'" y2="'+(m.t+ih)+'" stroke="var(--ink)" stroke-width="1.5"/><g class="dots"></g></g>';
   s+='<line class="hover" y1="'+m.t+'" y2="'+(m.t+ih)+'" stroke="var(--ink3)" stroke-dasharray="2 3" style="display:none"/>';
   s+='<rect class="hit" x="'+m.l+'" y="0" width="'+iw+'" height="'+H+'" fill="transparent" style="cursor:ew-resize"/>';
@@ -723,10 +735,13 @@ function drawStatic(){
   $('streamTitle').textContent=imm?'Strength of the brew':'Strength of the liquid leaving the bed';
   $('streamSub').textContent=imm?'In immersion everything stays in one vessel, so strength climbs quickly and then creeps as the slow kernel pool empties.':'The first drops are syrupy and the last are close to water. This is the blonding you see in an espresso stream.';
   var ys=imm?sim.tds:sim.streamTds,ymx=0;for(var i=0;i<ys.length;i++)ymx=Math.max(ymx,ys[i]);
-  var top=ymx>10?Math.ceil(ymx/5)*5:ymx>2?Math.ceil(ymx):Math.ceil(ymx*2)/2||1;
+  var sref=null,lam=17.47*p.dose/20; // Schmieder 2023, Table A1, centre point: c = 24.8% * exp(-m / 17.47 g), for a 20 g dose
+  if(p.method==='espresso'){sref={label:'Schmieder 2023, measured fit',y:sim.t.map(function(_,k){return sim.flow[k]>0?24.8*Math.exp(-sim.cupMass[k]/lam):NaN;})};ymx=Math.max(ymx,24.8);}
+  var top=ymx>10?Math.ceil(ymx/8)*8:ymx>2?Math.ceil(ymx):Math.ceil(ymx*2)/2||1;
   lineChart($('streamChart'),{x:sim.t,yMax:top,yTicks:[0,top/4,top/2,3*top/4,top].map(function(v){return +v.toFixed(2);}),ySuffix:'%',height:260,
-    series:[{y:ys,color:'var(--accent)'}],
-    tip:function(i){return{title:fmtTime(sim.t[i]),rows:[{name:imm?'Brew strength':'Stream strength',value:ys[i].toFixed(2)+'% TDS'},{name:'Flow',value:sim.flow[i].toFixed(1)+' g/s'}]};}});
+    series:[{y:ys,color:'var(--accent)'}],ref:sref,
+    tip:function(i){return{title:fmtTime(sim.t[i]),rows:[{name:imm?'Brew strength':'Stream strength',value:ys[i].toFixed(2)+'% TDS'}].concat(sref&&sref.y[i]>=0?[{name:'Schmieder 2023 fit',value:sref.y[i].toFixed(2)+'% TDS'}]:[]).concat([{name:'Flow',value:sim.flow[i].toFixed(1)+' g/s'}])};}});
+  drawLit();
   drawBcc();
   // stack legend
   var sl=$('stackLegend');sl.textContent='';
@@ -748,6 +763,8 @@ function drawBcc(){
   s+='<text class="lbl" x="'+X(9)+'" y="'+(m.t+12)+'" text-anchor="middle">strong, under-extracted</text><text class="lbl" x="'+X(26)+'" y="'+(m.t+12)+'" text-anchor="middle">strong, over</text>';
   s+='<text class="lbl" x="'+X(9)+'" y="'+(m.t+ih-6)+'" text-anchor="middle">weak, under-extracted</text><text class="lbl" x="'+X(26)+'" y="'+(m.t+ih-6)+'" text-anchor="middle">weak, over</text>';
   var d='',started=false;for(var i=0;i<sim.t.length;i++){if(sim.cupMass[i]<0.5)continue;d+=(started?'L':'M')+X(sim.ey[i]).toFixed(1)+' '+Y(sim.tds[i]).toFixed(1);started=true;}
+  if(esp){var lam=17.47*p.dose/20,rd='',mm,lx=0,ly=0;for(mm=2;mm<=Math.max(60,sim.cupMass[sim.cupMass.length-1]);mm+=1){var g=0.248*lam*(1-Math.exp(-mm/lam)),ex=100*g/p.dose,ty=100*g/mm;if(ty>yMax)continue;rd+=(rd?'L':'M')+X(ex).toFixed(1)+' '+Y(ty).toFixed(1);}
+    s+='<path d="'+rd+'" fill="none" stroke="var(--ink2)" stroke-width="1.5" stroke-dasharray="5 4"/>';}
   s+='<path d="'+d+'" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round"/>';
   s+='<circle class="now" r="6" fill="var(--accent)" stroke="var(--card)" stroke-width="2"/>';
   s+='<rect class="hit" x="'+m.l+'" y="'+m.t+'" width="'+iw+'" height="'+ih+'" fill="transparent"/>';
@@ -873,6 +890,82 @@ $('themeBtn').onclick=function(){setTheme(document.documentElement.getAttribute(
 var rz;window.addEventListener('resize',function(){clearTimeout(rz);rz=setTimeout(function(){drawStatic();drawDynamic();},120);});
 
 buildControls();run(true);
+
+
+/* ---------- how each chart compares with the literature ---------- */
+var LIT={
+ main:{
+  espresso:{m:[
+    'The order of the small molecules follows Schmieder 2023, Table A1: trigonelline washes out fastest (decay constant 16 g of beverage), then 5-CQA (21 g), then caffeine (23 g) [4].',
+    'The caffeine line is fitted to Schmieder 2023, Table 2, and lands within 2% of the measured 129, 184 and 207 mg at 20, 40 and 60 g out [4].',
+    'Harsh bitters trail everything else, as in Ludwig 2012, where di-caffeoylquinic acids split 50/30/20 across the thirds of a shot against 70/17/13 for the simpler chlorogenic acids [6].',
+    'Bright aromatics lead and roasty aromatics lag, like the polar "family A" (peak near 10 s) and least polar "family E" (peak near 20 s) traces of Sánchez López 2016 [8].'],
+   d:[
+    'Ludwig 2012 found about 72% of the caffeine in the first 8 s of a 24 s shot. The simulator gives about 48% [6].',
+    'Ludwig 2012 saw browned compounds (melanoidins) leave as fast as caffeine in espresso. Here they are slower, an assumption carried over from filter brewing [6].',
+    'The organic acid, carbohydrate and melanoidin lines have no time-resolved measurement behind them. Their shapes are assumptions.']},
+  pourover:{m:[
+    'Acids lead and the stream weakens over the brew, consistent with Batali 2020, where early 30 s fractions were stronger, more sour and more bitter [10].',
+    'Chlorogenic acids arrive spread across the brew, not front-loaded as in espresso. Ludwig 2012 measured roughly 28/27/23/15/7% over five filter fractions for one coffee [6].',
+    'Melanoidins lag at the start, as Ludwig 2012 saw in filter coffee without pressure [6].'],
+   d:[
+    'I found no published per-compound, time-resolved data for hand pour-over, so these curves are not fitted to any measurement.',
+    'The size of the bloom effect is an assumption. No quantitative study of it was found.',
+    'Ludwig 2012 used a drip machine with a second coffee that behaved very differently (10/29/30/21/11%), so real spread between coffees is large [6].']},
+  immersion:{m:[
+    'A fast rise followed by a slow approach to a plateau is the two-stage shape Moroney 2016 measured in a stirred vessel [2].',
+    'The plateau sits near the 21.5% total dissolved yield Liang 2021 measured for full immersion at any brew ratio [18].',
+    'Caffeine and chlorogenic acid approach their plateau roughly first-order, as Fuller and Rao 2017 found for cold brew [15].'],
+   d:[
+    'Liang 2021 found grind size moved the final yield by only about 4 points. The simulator agrees at 20 minutes but is more grind-sensitive in the first few minutes, where there is no published curve to check [18].',
+    'Per-compound curves for hot immersion are not available, so the spacing between lines is carried over from the espresso data.']}},
+ stream:{
+  espresso:{m:[
+    'The dashed line is the exponential Schmieder 2023 fitted to measured fractions at their centre point (20 g dose, 1.9 mL/s, 88 °C, Table A1), scaled to your dose. After the first few grams the simulated stream follows it [4].',
+    'Wellinger 2024 reports the first tenth of a shot at 2 to 3 times the final cup strength. The simulator gives about 2 times [23].'],
+   d:[
+    'The first drops are too weak: about 17% TDS simulated against about 25% measured [4].',
+    'The simulated stream ramps up while the puck fills. The published fit has no such ramp, and its authors note that the very start deviates from an exponential.']},
+  pourover:{m:['Strength falls through the brew, as in the 30 s drip fractions of Batali 2020 [10].'],
+   d:['Those fractions came from a batch drip brewer and I have no numbers from them to plot, so only the direction is checked. The bumps after each pour are plausible but unmeasured.']},
+  immersion:{m:['At 1 : 15 the simulator levels off at 1.44% TDS. Liang 2021 measured 1.36 ± 0.09% [18].','Final strength is the same at 80 and 99 °C, as Liang 2021 found [18].'],
+   d:['Liang 2021 sampled at 1, 3, 5, 10 and 20 minutes, but I only have their plateau values, so the speed of the rise is not checked.']}},
+ bcc:{
+  espresso:{m:['The dashed path is the measured fit of Schmieder 2023 (Table A1, scaled to your dose). With their recipe the simulated path is within 2% of it from 20 g out onward [4].','Yield peaking at a middle grind and falling when you go finer follows Cameron 2020 [3].'],
+   d:['Early in the shot the simulated path sits below the measured one, because the first drops are too weak.','The 8 to 12% strength box for espresso is a convention, not a published sensory result.']},
+  pourover:{m:['The target box is the classic chart of Lockhart 1957, still used by the SCA [16].'],
+   d:['Frost 2020 and Batali 2020 show flavour changes smoothly across the chart, and that consumers split into groups with different preferences, so the box is a guide and not a cliff [9, 11].']},
+  immersion:{m:['The target box is the classic chart of Lockhart 1957 [16].','Liang 2021: full immersion ends near 21.5% dissolved yield whatever the ratio, so ratio moves you up and down this chart, not sideways. The simulator behaves the same way [18].'],
+   d:['The yield axis here counts only what you can pour off. Liang 2021 reports total dissolved yield, which is about 2 points higher for the same brew.']}},
+ stack:{
+  espresso:{m:['At 1 : 2, caffeine is 4.8% of dissolved solids here, against 4.7% in Schmieder 2023, and trigonelline 2.8% against 2.5% [4].'],
+   d:['No study has measured the full make-up of the cup over time. The split between acids, carbohydrates, melanoidins and the rest is assembled from typical bean composition and is an assumption.']},
+  pourover:{m:['Filter coffee has far less of everything per sip but more total caffeine per cup than espresso, as in Gloess 2013 [13].'],d:['No study has measured the full make-up of a pour-over over time. This split is an assumption.']},
+  immersion:{m:['Total dissolved solids match Liang 2021 [18].'],d:['The split between compound groups is an assumption with no immersion measurement behind it.']}},
+ flav:{
+  espresso:{m:['Sourness highest when the cup is strong and under-extracted matches the sensory charts of Frost 2020 and Batali 2020 [9, 11].'],
+   d:['Those studies were on drip coffee. I found no equivalent sensory map for espresso.','Batali 2020 found bitterness follows strength more than yield. The bars follow the classic view that it also climbs with yield [9].']},
+  pourover:{m:['Early cup sour and bright, later cup rounder: Batali 2020 found early fractions more sour and bitter and later ones sweeter and more floral [10].','Sourness rising with strength and falling with yield matches Frost 2020 and Batali 2020 [9, 11].'],
+   d:['Batali 2020 found bitterness tied to strength, not yield, and found no perceptible sugars, so "sweetness" is a perception that these bars only imitate [9, 10].']},
+  immersion:{m:['Sourness falling as extraction proceeds matches the drip-coffee sensory work of Frost 2020 and Batali 2020 [9, 11].'],d:['There is no published sensory map for immersion over time. These bars are a formula over the simulated composition.']}}
+};
+function drawLit(){
+  if(!LIT)return;
+  var meth=state.p.method;
+  Object.keys(LIT).forEach(function(k){
+    var box=$('lit-'+k),x=LIT[k][meth];if(!box)return;box.textContent='';
+    [['Matches published work',x.m],['Differs or untested',x.d]].forEach(function(g){
+      var d=el('div');d.appendChild(el('h4',null,g[0]));var ul=el('ul');
+      g[1].forEach(function(t){var li=el('li');
+        t.split(/(\[[0-9, ]+\])/).forEach(function(part){
+          if(/^\[[0-9, ]+\]$/.test(part)){li.appendChild(document.createTextNode('['));part.slice(1,-1).split(',').forEach(function(n,i){n=n.trim();if(i)li.appendChild(document.createTextNode(', '));var a=el('a',null,n);a.href='#ref-'+n;li.appendChild(a);});li.appendChild(document.createTextNode(']'));}
+          else li.appendChild(document.createTextNode(part));});
+        ul.appendChild(li);});
+      d.appendChild(ul);box.appendChild(d);});
+  });
+}
+Array.prototype.forEach.call(document.querySelectorAll('#refs li'),function(li,i){li.id='ref-'+(i+1);});
+drawLit();
 
 /* ---------- validation against published data ---------- */
 function validate(){
