@@ -1,5 +1,6 @@
 /* Coffee extraction model.
- * A reduced two-pool (surface + kernel) kinetic model after Moroney et al. (2015, 2016),
+ * A reduced three-pool (surface, kernel, resistant) kinetic model after Moroney et al. (2015, 2016),
+ * with rates fitted to Schmieder et al. (2023, espresso) and Liang et al. (2021, immersion),
  * with a Darcy-flow percolation bed and a clogging heuristic after Cameron et al. (2020).
  * Compound-specific speeds follow the ordering measured by Schmieder et al. (2023),
  * Ludwig et al. (2012) and Sanchez-Lopez et al. (2016). Values marked ASSUMPTION are
@@ -13,18 +14,18 @@
   // Ea: activation energy for the rate (kJ/mol). hT: how strongly the extractable ceiling falls with cooler water.
   // pP: sensitivity to espresso pressure. All per-compound numbers below are ASSUMPTIONS guided by the cited ordering.
   var COMPOUNDS = [
-    { id: 'caffeine', name: 'Caffeine', M: 12, speed: 0.75, fastQ: 1.0, Ea: 20, hT: 0.02, pP: 0, note: 'Bitter, stimulant. Extracts a little slower than total solids in espresso.' },
-    { id: 'carbs', name: 'Sweet & body carbohydrates', M: 75, speed: 0.7, fastQ: 0.9, Ea: 25, hT: 0.05, pP: 0, note: 'Soluble polysaccharides and caramelised sugars. Roundness, body, perceived sweetness.' },
-    { id: 'bright', name: 'Bright aromatics', M: 0.8, speed: 2.0, fastQ: 1.2, Ea: 15, hT: 0.0, pP: 0, note: 'Polar volatiles (fruity, buttery, caramel notes). Peak very early.' },
-    { id: 'acids', name: 'Organic acids', M: 28, speed: 1.5, fastQ: 1.2, Ea: 12, hT: 0.0, pP: 0, note: 'Citric, malic, acetic, quinic. Very soluble, first out. Sourness and brightness.' },
-    { id: 'cga', name: 'Chlorogenic acids', M: 22, speed: 0.85, fastQ: 1.0, Ea: 22, hT: 0.03, pP: 0, note: 'Caffeoylquinic acids. Acidity, some bitterness and astringency.' },
-    { id: 'roasty', name: 'Roasty aromatics', M: 0.7, speed: 0.5, fastQ: 0.5, Ea: 32, hT: 0.12, pP: 0.04, note: 'Less polar volatiles (roasty, smoky, earthy). Arrive late, favoured by heat and pressure.' },
-    { id: 'melanoidins', name: 'Melanoidins', M: 85, speed: 0.6, fastQ: 0.8, Ea: 30, hT: 0.10, pP: 0.04, note: 'Brown roast polymers. Body, colour, roast bitterness.' },
-    { id: 'harsh', name: 'Harsh bitters & astringents', M: 12, speed: 0.4, fastQ: 0.5, Ea: 38, hT: 0.18, pP: 0.04, note: 'Di-caffeoylquinic acids, lactones, phenylindanes. Slowest; dominate over-extraction.' },
+    { id: 'caffeine', name: 'Caffeine', M: 11.8, speed: 0.6, fastQ: 0.8, Ea: 12, hT: 0.0, acc: 0.95, pP: 0, note: 'Bitter, stimulant. Extracts a little slower than total solids in espresso.' },
+    { id: 'carbs', name: 'Sweet & body carbohydrates', M: 75, speed: 0.7, fastQ: 0.9, Ea: 15, hT: 0.0, acc: 0.62, pP: 0, note: 'Soluble polysaccharides and caramelised sugars. Roundness, body, perceived sweetness.' },
+    { id: 'bright', name: 'Bright aromatics', M: 0.8, speed: 2.0, fastQ: 1.2, Ea: 9, hT: 0.0, acc: 0.95, pP: 0, note: 'Polar volatiles (fruity, buttery, caramel notes). Peak very early.' },
+    { id: 'acids', name: 'Organic acids', M: 28, speed: 1.5, fastQ: 1.2, Ea: 7, hT: 0.0, acc: 0.97, pP: 0, note: 'Citric, malic, acetic, quinic. Very soluble, first out. Sourness and brightness.' },
+    { id: 'cga', name: 'Chlorogenic acids', M: 22, speed: 0.85, fastQ: 1.0, Ea: 13, hT: 0.0, acc: 0.93, pP: 0, note: 'Caffeoylquinic acids. Acidity, some bitterness and astringency.' },
+    { id: 'roasty', name: 'Roasty aromatics', M: 0.7, speed: 0.5, fastQ: 0.5, Ea: 19, hT: 0.06, acc: 0.75, pP: 0.04, note: 'Less polar volatiles (roasty, smoky, earthy). Arrive late, favoured by heat and pressure.' },
+    { id: 'melanoidins', name: 'Melanoidins', M: 85, speed: 0.6, fastQ: 0.8, Ea: 18, hT: 0.0, acc: 0.6, pP: 0.04, note: 'Brown roast polymers. Body, colour, roast bitterness.' },
+    { id: 'harsh', name: 'Harsh bitters & astringents', M: 12, speed: 0.4, fastQ: 0.5, Ea: 23, hT: 0.0, acc: 0.6, pP: 0.04, note: 'Di-caffeoylquinic acids, lactones, phenylindanes. Slowest; dominate over-extraction.' },
     // tracked for TDS, drawn as neutral "other"
-    { id: 'minerals', name: 'Minerals & other solubles', M: 45, speed: 1.5, fastQ: 1.2, Ea: 10, hT: 0.0, pP: 0, other: true },
-    { id: 'trig', name: 'Trigonelline', M: 7, speed: 1.1, fastQ: 1.1, Ea: 15, hT: 0.0, pP: 0, other: true },
-    { id: 'lipids', name: 'Lipids', M: 3, speed: 0.5, fastQ: 0.6, Ea: 30, hT: 0.10, pP: 0.06, other: true }
+    { id: 'minerals', name: 'Minerals & other solubles', M: 45, speed: 1.5, fastQ: 1.2, Ea: 6, hT: 0.0, acc: 0.95, pP: 0, other: true },
+    { id: 'trig', name: 'Trigonelline', M: 5.6, speed: 1.1, fastQ: 1.1, Ea: 9, hT: 0.0, acc: 0.97, pP: 0, other: true },
+    { id: 'lipids', name: 'Lipids', M: 3, speed: 0.5, fastQ: 0.6, Ea: 18, hT: 0.05, acc: 0.5, pP: 0.06, other: true }
   ];
 
   // ASSUMPTION: roast multipliers on extractable content, and on overall rate (darker = more porous, more soluble)
@@ -34,7 +35,8 @@
     dark: { rate: 1.15, M: { acids: 0.7, cga: 0.55, melanoidins: 1.2, harsh: 1.5, roasty: 1.4, bright: 0.7 } }
   };
 
-  var C_SAT = 212;      // g/L, solubles saturation used by Moroney / Cameron
+  var TUNE = { cSat: 400, resSlow: 120, tk: 20, ts: 1.2, cellLayer: 60, fines: 0.08, finesFine: 0.38, bedHold: 0.9, cells: 2 };
+  var C_SAT = 300;      // g/L. Set so the first espresso drops reach the ~25-30% w/w measured by Schmieder et al. (2023)
   var T_REF = 93;       // deg C
   var R_GAS = 8.314e-3; // kJ/mol/K
 
@@ -43,12 +45,13 @@
   }
   function clamp(x, a, b) { return Math.max(a, Math.min(b, x)); }
 
-  // Time scales fitted so that Moroney's fine/coarse grinds give ~1.2 s / 19 s (surface) and ~42 s / 270 s (kernel)
-  function tauSurface(d) { return 1.2 * Math.pow(d / 400, 3); }
-  function tauKernel(d) { return 42 * Math.pow(d / 400, 2); }
+  // Two time scales an order of magnitude apart, as measured by Moroney (2016). The kernel constant is fitted
+  // to Schmieder (2023) and Liang (2021); see the validation table on the page.
+  function tauSurface(d) { return TUNE.ts * Math.pow(d / 400, 3); }
+  function tauKernel(d) { return TUNE.tk * Math.pow(d / 400, 2); }
   // Share of solubles in broken surface cells + fines. ASSUMPTION: one ~30 um cell layer each side, plus 8% fines
-  function fastShare(d) { return clamp(1 - Math.pow(1 - Math.min(1, 60 / d), 3) + 0.08, 0.05, 0.9); }
-  // Extractable ceiling grows slightly for finer grinds (Moroney: ~28% coarse, ~32% fine)
+  function fastShare(d) { return clamp(1 - Math.pow(1 - Math.min(1, TUNE.cellLayer / d), 3) + TUNE.fines + TUNE.finesFine * clamp((850 - d) / 550, 0, 1), 0.05, 0.9); }
+  // Extractable ceiling grows slightly for finer grinds (Moroney: ~28% coarse, ~32% fine at exhaustion)
   function grindCeiling(d) { return clamp(1.07 - 0.00012 * d, 0.93, 1.06); }
 
   function buildKinetics(p) {
@@ -65,7 +68,8 @@
       var M = c.M * (roast.M[c.id] || 1) * ceil * gc;      // mg/g
       var f = clamp(phi * c.fastQ, 0.03, 0.95);
       return {
-        id: c.id, M: M, fast: f,
+        id: c.id, M: M, fast: f * c.acc, slow: (1 - f) * c.acc, res: 1 - c.acc,
+        kRes: c.speed * arr * roast.rate * pf / tk / TUNE.resSlow,
         kFast: c.speed * arr * roast.rate * agit * pf / ts,
         kSlow: c.speed * arr * roast.rate * pf / tk
       };
@@ -81,18 +85,18 @@
 
     var mu = viscosity(p.temp) / viscosity(T_REF);
     var method = p.method;
-    var N = method === 'espresso' ? 6 : 1;
+    var N = method === 'espresso' ? TUNE.cells : 1;
     var dt = method === 'espresso' ? 0.02 : 0.05;
-    var tMax = method === 'espresso' ? 60 : method === 'pourover' ? 420 : 600;
+    var tMax = p.tMax || (method === "espresso" ? 60 : method === "pourover" ? 420 : 600);
     var recEvery = method === 'espresso' ? 0.25 : 1;
 
     // solids per cell (g), fast and slow pools
-    var sF = [], sS = [], L = [];
+    var sF = [], sS = [], sR = [], L = [];
     for (k = 0; k < N; k++) {
-      sF.push(new Float64Array(n)); sS.push(new Float64Array(n)); L.push(new Float64Array(n));
+      sF.push(new Float64Array(n)); sS.push(new Float64Array(n)); sR.push(new Float64Array(n)); L.push(new Float64Array(n));
       for (i = 0; i < n; i++) {
         var tot = kin[i].M / 1000 * dose / N;
-        sF[k][i] = tot * kin[i].fast; sS[k][i] = tot * (1 - kin[i].fast);
+        sF[k][i] = tot * kin[i].fast; sS[k][i] = tot * kin[i].slow; sR[k][i] = tot * kin[i].res;
       }
     }
     var cup = new Float64Array(n), cupMass = 0;
@@ -106,9 +110,10 @@
       // ASSUMPTION (after Cameron et al.): below a pressure-dependent grind size, part of the bed clogs and water channels
       var chi = clamp(Math.sqrt(P / 9) * Math.pow(280 / d, 3) - 1, 0, 1) * (pi >= 3 ? 0.6 : 1);
       es = {
-        Vbed: 1.0 * dose, chi: chi, access: 1 - 0.3 * chi,
+        Vbed: TUNE.bedHold * dose, chi: chi, access: 1 - 0.3 * chi,
         // Darcy: Q ~ k(d) P / (mu L); k ~ d^2 (Kozeny-Carman); bed depth ~ dose. Calibrated to ~1.3 g/s at 300 um, 9 bar, 18 g
         Q0: 1.3 * Math.pow(d / 300, 2) * (P / 9) * (18 / dose) / mu * (1 + 0.5 * chi),
+        fixedFlow: p.fixedFlow || 0,
         fillRate: pi > 0 ? 4 : 6, pi: pi
       };
       out.channeling = chi;
@@ -133,7 +138,7 @@
         Qd: 3.0 * Math.pow(p.grind / 700, 2) / mu
       };
     }
-    if (es) for (k = 0; k < N; k++) for (i = 0; i < n; i++) { sF[k][i] *= es.access; sS[k][i] *= es.access; } // clogged zones are bypassed
+    if (es) for (k = 0; k < N; k++) for (i = 0; i < n; i++) { sF[k][i] *= es.access; sS[k][i] *= es.access; sR[k][i] *= es.access; } // clogged zones are bypassed
     var tauWet = method === 'espresso' ? 2 : (method === 'pourover' ? 8 : 10) / (p.agitation === 'high' ? 1.5 : p.agitation === 'low' ? 0.7 : 1);
 
     var t = 0, nextRec = 0, done = false, drainedAt = null, firstDrop = null;
@@ -149,8 +154,8 @@
         else {
           var extFrac = 0; // puck opens up as solids leave (ASSUMPTION)
           for (i = 0; i < n; i++) extFrac += cup[i];
-          extFrac /= (0.29 * dose);
-          Qout = es.Q0 * (1 + 0.5 * clamp(extFrac, 0, 1));
+          extFrac /= (0.22 * dose);
+          Qout = es.fixedFlow || es.Q0 * (1 + 0.5 * clamp(extFrac, 0, 1));
           Qin = Qout; phase = 'Extraction';
         }
       } else if (method === 'pourover') {
@@ -210,11 +215,12 @@
         for (k = 0; k < N; k++) {
           var Lk = L[k], ctot = 0;
           for (i = 0; i < n; i++) ctot += Lk[i];
-          var drive = Math.max(0, 1 - (ctot / Vcell * 1000) / C_SAT) * wet * gasPenalty;
+          var drive = Math.max(0, 1 - (ctot / Vcell * 1000) / TUNE.cSat) * wet * gasPenalty;
           for (i = 0; i < n; i++) {
             var a = Math.min(sF[k][i], kin[i].kFast * sF[k][i] * drive * dt);
             var b = Math.min(sS[k][i], kin[i].kSlow * sS[k][i] * drive * dt);
-            sF[k][i] -= a; sS[k][i] -= b; Lk[i] += a + b; dM[i] += a + b;
+            var c3 = Math.min(sR[k][i], kin[i].kRes * sR[k][i] * drive * dt);
+            sF[k][i] -= a; sS[k][i] -= b; sR[k][i] -= c3; Lk[i] += a + b + c3; dM[i] += a + b + c3;
           }
         }
       }
@@ -245,6 +251,6 @@
     return out;
   }
 
-  var api = { COMPOUNDS: COMPOUNDS, simulate: simulate, fastShare: fastShare, tauSurface: tauSurface, tauKernel: tauKernel, C_SAT: C_SAT };
+  var api = { COMPOUNDS: COMPOUNDS, simulate: simulate, fastShare: fastShare, tauSurface: tauSurface, tauKernel: tauKernel, C_SAT: C_SAT, TUNE: TUNE };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.CoffeeModel = api;
 })(typeof window !== 'undefined' ? window : this);

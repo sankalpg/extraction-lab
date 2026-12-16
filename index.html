@@ -133,6 +133,7 @@ footer{color:var(--ink3);font-size:12.5px;padding:0 0 40px}
       <p>Watch what leaves the coffee and lands in your cup, second by second. Change the method, grind, temperature, pressure and pours, then scrub time to find where to stop.</p>
     </div>
     <nav class="topnav">
+      <a class="btn" href="#validation">Model vs data</a>
       <a class="btn" href="#science">The science</a>
       <button class="btn" id="themeBtn" aria-label="Switch colour theme">Dark mode</button>
     </nav>
@@ -157,7 +158,7 @@ footer{color:var(--ink3);font-size:12.5px;padding:0 0 40px}
 
       <section class="card">
         <h2>What has reached the cup</h2>
-        <p class="sub">Each line is the share of that compound group, out of what the grounds can give at this grind and temperature, that is in the cup at each moment. The green band is the classic 18 to 22% extraction window. Drag on the chart or use the slider to move through the brew.</p>
+        <p class="sub">Each line is the share of that compound group, out of everything the grounds contain, that is in the cup at each moment. Heavy roast polymers never fully leave, so their lines level off lower. The green band is the classic 18 to 22% extraction window. Drag on the chart or use the slider to move through the brew.</p>
         <div class="legend" id="legend"></div>
         <div class="chartbox"><svg id="mainChart" role="img" aria-label="Line chart of the share of each compound group extracted into the cup over time"></svg></div>
         <div class="transport" id="transport">
@@ -203,6 +204,16 @@ footer{color:var(--ink3);font-size:12.5px;padding:0 0 40px}
     </main>
   </div>
 
+
+  <section class="science" id="validation" style="margin-bottom:0">
+    <div class="card">
+      <h2>Model versus published measurements</h2>
+      <p class="sub">These rows are computed live by running the simulator at each study's conditions. Close means within about 7%, partly within about 20%. The espresso and immersion parameters were tuned on the first rows of Schmieder and on Liang, so those are fits. The other rows are independent checks.</p>
+      <div style="overflow:auto"><table id="valTable"><tr><th>Study and conditions</th><th>Quantity</th><th>Measured</th><th>Simulator</th><th>Match</th></tr></table></div>
+      <p class="sub" style="margin-top:12px">Where it falls short: the very first espresso drops are weaker than measured, very fast coarse shots extract a little less than Smrke observed, and the front-loading Ludwig saw in the first third of a shot is under-predicted (Ludwig's thirds were split by time on a different machine, and Schmieder's own data implies about 53/30/17 for equal thirds, which the simulator matches).</p>
+    </div>
+  </section>
+
   <section class="science" id="science">
     <div class="card">
       <h2>How the simulator works</h2>
@@ -211,18 +222,19 @@ footer{color:var(--ink3);font-size:12.5px;padding:0 0 40px}
       <h3>1. Two pools in every particle</h3>
       <p>Ground coffee is a mix of broken cells on particle surfaces (plus fines), which give up their solubles within seconds, and intact cells in the particle kernel, which release solubles slowly by diffusion. This double-porosity picture is from Moroney and colleagues [1, 2]. Each compound group <i>i</i> sits in a fast and a slow pool:</p>
       <div class="eq">d m<sub>i,fast</sub>/dt = − k<sub>i,fast</sub> · m<sub>i,fast</sub> · (1 − C/C<sub>sat</sub>) · wetting<br>d m<sub>i,slow</sub>/dt = − k<sub>i,slow</sub> · m<sub>i,slow</sub> · (1 − C/C<sub>sat</sub>) · wetting<br>k<sub>fast</sub> ∝ 1/d³,&nbsp; k<sub>slow</sub> ∝ 1/d²,&nbsp; both scaled by an Arrhenius temperature factor</div>
-      <p><span class="tag m">Measured</span>Time scales are set to match Moroney's well-mixed experiments: about 1 s (surface) and 42 s (kernel) for a fine grind, about 19 s and 270 s for a coarse grind, and roughly 28 to 32% of the bean mass extractable at 90 °C [2]. <span class="tag a">Assumption</span>The share of solubles in the fast pool is estimated from one layer of roughly 30 µm cells on each particle plus 8% fines. C<sub>sat</sub> is 212 g/L.</p>
+      <p><span class="tag m">Measured</span>Moroney measured two time scales that differ by an order of magnitude: about 1 s (surface) and 42 s (kernel) for a fine grind, and about 19 s and 270 s for a coarse grind [2]. The simulator keeps that structure and the scaling with grind size, and sets the kernel time scale (20 s at 400 µm) by fitting the espresso data of Schmieder [4] and the immersion data of Liang [18].</p>
+      <p><span class="tag m">Measured</span><b>Not everything soluble comes out.</b> Exhaustive extraction can dissolve about 30% of roasted coffee [2, 20], but real brews level off near 21 to 22%: Liang found full-immersion brews settle at 21.5% whatever the brew ratio or temperature [18], and the espresso curves of Schmieder flatten at about 21.7% [4]. The simulator therefore adds a third, resistant pool that releases about 120 times slower than the kernel. <span class="tag a">Assumption</span>How the resistant share is split between compound groups (mostly melanoidins, carbohydrates and harsh bitters) is a choice. The share of solubles in the fast pool is estimated from one layer of roughly 30 µm cells on each particle plus fines, with more fines at finer grinds. C<sub>sat</sub> is 400 g/L, high enough that it only matters for the first drops of an espresso.</p>
 
       <h3>2. Different compounds, different speeds</h3>
       <p><span class="tag m">Measured</span>In espresso fractions, trigonelline and total solids wash out fastest, chlorogenic acid (5-CQA) is intermediate and caffeine is the most persistent [4]. About 70% of caffeine and caffeoylquinic acids arrive in the first third of a shot, but only about 50% of the di-caffeoylquinic acids [6]. Polar aroma compounds peak at about 10 s into a shot and fade, while the least polar ones peak near 20 s and respond most to higher temperature and pressure [7, 8]. In drip coffee, early fractions are more sour and bitter and later ones are perceived as sweeter and more floral despite lower strength, with no perceptible free sugars found [10]. <span class="tag a">Assumption</span>The relative speeds, bean contents (mg per g) and temperature sensitivities of the eight groups are chosen to reproduce that ordering. They are not fitted to one data set, and real coffees differ by origin, process and roast.</p>
 
       <h3>3. Water flow</h3>
-      <p><b>Espresso.</b> Flow follows Darcy's law with permeability rising with the square of grind size, so flow scales with pressure and d² and falls with dose and water viscosity. The bed is split into six cells in series so the first drops are concentrated and the stream thins over time. <span class="tag m">Measured</span>Cameron and colleagues showed that yield does not keep rising as you grind finer: below a point the bed partly clogs, flow becomes uneven and yield drops, which is why coarser, lower-dose, lower-pressure shots can extract well and more reproducibly [3]. <span class="tag a">Assumption</span>The simulator copies this with a simple clogging index that locks away part of the bed when the grind is too fine for the pressure. Pre-infusion softens it.</p>
+      <p><b>Espresso.</b> Flow follows Darcy's law with permeability rising with the square of grind size, so flow scales with pressure and d² and falls with dose and water viscosity. The puck holds about 0.9 g of water per g of coffee and is treated as two mixed cells in series, which reproduces the measured exponential fall in stream strength [4]. <span class="tag m">Measured</span>Cameron and colleagues showed that yield does not keep rising as you grind finer: below a point the bed partly clogs, flow becomes uneven and yield drops, which is why coarser, lower-dose, lower-pressure shots can extract well and more reproducibly [3]. <span class="tag a">Assumption</span>The simulator copies this with a simple clogging index that locks away part of the bed when the grind is too fine for the pressure. Pre-infusion softens it.</p>
       <p><b>Pour-over.</b> The slurry is one well-mixed volume. Grounds hold about 2 g of water per g of coffee, your pours add water, and gravity drains it at a rate that grows with d² and the depth of water. <span class="tag a">Assumption</span>The bloom is modelled as a wetting delay plus a penalty when water rushes through gassy, freshly wetted grounds. No published quantitative model of the bloom was found, so treat its effect size as a guess. Agitation speeds up surface extraction, in the spirit of the pour-height study in [14].</p>
       <p><b>Immersion.</b> All the water meets all the coffee at once, which is exactly Moroney's well-mixed case [2]. The cup is the liquid you can pour off.</p>
 
       <h3>4. Where to stop</h3>
-      <p><span class="tag m">Measured</span>The target zone is the classic brewing control chart: 18 to 22% extraction yield, with 1.15 to 1.35% strength for filter coffee [16, 11]. Newer sensory work from UC Davis refines the picture: sourness is highest at high strength and low yield, bitterness rises with strength, and sweetness is perceived most at low strength [9, 11, 12]. The same group found brew temperature has little effect on flavour once strength and yield are held fixed [9], so in the simulator temperature acts mainly by changing how far extraction gets in a given time. <span class="tag a">Assumption</span>The 8 to 12% strength target for espresso is a common convention, and the flavour bars are a transparent formula over the simulated composition.</p>
+      <p><span class="tag m">Measured</span>The target zone is the classic brewing control chart: 18 to 22% extraction yield, with 1.15 to 1.35% strength for filter coffee [16, 11]. Newer sensory work from UC Davis refines the picture: sourness is highest at high strength and low yield, bitterness rises with strength, and sweetness is perceived most at low strength [9, 11, 12]. The same group found brew temperature has little effect on flavour once strength and yield are held fixed [9], and both Schmieder (espresso, 79 to 97 °C) [4] and Liang (immersion, 80 to 99 °C) [18] measured almost no change in final yield with temperature. So in the simulator temperature only changes speed, mildly, and never the amount that can be extracted (roasty aromatics and oils excepted). <span class="tag a">Assumption</span>The 8 to 12% strength target for espresso is a common convention, and the flavour bars are a transparent formula over the simulated composition.</p>
 
       <h3>Limits you should know</h3>
       <ul>
@@ -252,6 +264,12 @@ footer{color:var(--ink3);font-size:12.5px;padding:0 0 40px}
         <li>Fuller, Rao (2017). <a href="https://pubmed.ncbi.nlm.nih.gov/29269877/">The effect of time, roasting temperature, and grind size on caffeine and chlorogenic acid concentrations in cold brew coffee</a>. Scientific Reports 7, 17979.</li>
         <li>Lockhart (1957). The soluble solids in beverage coffee as an index to cup quality. Coffee Brewing Institute. The origin of the brewing control chart.</li>
         <li>Cordoba, Fernandez-Alduenda, Moreno, Ruiz (2020). <a href="https://pure.unisabana.edu.co/en/publications/coffee-extraction-a-review-of-parameters-and-their-influence-on-t/">Coffee extraction: a review of parameters and their influence on the physicochemical characteristics and flavour of coffee brews</a>. Trends in Food Science &amp; Technology.</li>
+        <li>Liang, Chan, Ristenpart (2021). <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC7994670">An equilibrium desorption model for the strength and extraction yield of full immersion brewed coffee</a>. Scientific Reports.</li>
+        <li>Smrke, Eiermann, Yeretzian (2024). <a href="https://link.springer.com/10.1038/s41598-024-55831-x">The role of fines in espresso extraction dynamics</a>. Scientific Reports 14, 5612.</li>
+        <li>Lee, Smith, Arshad (2023). <a href="https://arxiv.org/pdf/2206.12373">Uneven extraction in coffee brewing</a>. Physics of Fluids. A two-pathway model of why yield falls at very fine grinds.</li>
+        <li>Technical University of Munich group (2024). <a href="https://portal.fis.tum.de/en/publications/model-based-kinetic-espresso-brewing-control-chart-for-representa/">Model-based kinetic espresso brewing control chart for representative taste components</a>. Journal of Food Engineering 367, 111887.</li>
+        <li>Melrose, Roman-Corrochano, Montoya-Guerra, Bakalis (2018). <a href="https://pubmed.ncbi.nlm.nih.gov/29656646/">Toward a new brewing control chart for the 21st century</a>. Journal of Agricultural and Food Chemistry.</li>
+        <li>Wellinger (2024). <a href="https://zhaw.ch/storage/lsfm/institute-zentren/icbt/analytische-chemie/analytische_technologien/coffee-excellence-center/zhaw-icbt-cec.woc.5driversofextraction.pdf">The five drivers of extraction</a>. Coffee Excellence Center, ZHAW, lecture slides.</li>
       </ol>
     </div>
   </section>
@@ -260,7 +278,8 @@ footer{color:var(--ink3);font-size:12.5px;padding:0 0 40px}
 <div class="tip" id="tip" role="status"></div>
 
 <script>/* Coffee extraction model.
- * A reduced two-pool (surface + kernel) kinetic model after Moroney et al. (2015, 2016),
+ * A reduced three-pool (surface, kernel, resistant) kinetic model after Moroney et al. (2015, 2016),
+ * with rates fitted to Schmieder et al. (2023, espresso) and Liang et al. (2021, immersion),
  * with a Darcy-flow percolation bed and a clogging heuristic after Cameron et al. (2020).
  * Compound-specific speeds follow the ordering measured by Schmieder et al. (2023),
  * Ludwig et al. (2012) and Sanchez-Lopez et al. (2016). Values marked ASSUMPTION are
@@ -274,18 +293,18 @@ footer{color:var(--ink3);font-size:12.5px;padding:0 0 40px}
   // Ea: activation energy for the rate (kJ/mol). hT: how strongly the extractable ceiling falls with cooler water.
   // pP: sensitivity to espresso pressure. All per-compound numbers below are ASSUMPTIONS guided by the cited ordering.
   var COMPOUNDS = [
-    { id: 'caffeine', name: 'Caffeine', M: 12, speed: 0.75, fastQ: 1.0, Ea: 20, hT: 0.02, pP: 0, note: 'Bitter, stimulant. Extracts a little slower than total solids in espresso.' },
-    { id: 'carbs', name: 'Sweet & body carbohydrates', M: 75, speed: 0.7, fastQ: 0.9, Ea: 25, hT: 0.05, pP: 0, note: 'Soluble polysaccharides and caramelised sugars. Roundness, body, perceived sweetness.' },
-    { id: 'bright', name: 'Bright aromatics', M: 0.8, speed: 2.0, fastQ: 1.2, Ea: 15, hT: 0.0, pP: 0, note: 'Polar volatiles (fruity, buttery, caramel notes). Peak very early.' },
-    { id: 'acids', name: 'Organic acids', M: 28, speed: 1.5, fastQ: 1.2, Ea: 12, hT: 0.0, pP: 0, note: 'Citric, malic, acetic, quinic. Very soluble, first out. Sourness and brightness.' },
-    { id: 'cga', name: 'Chlorogenic acids', M: 22, speed: 0.85, fastQ: 1.0, Ea: 22, hT: 0.03, pP: 0, note: 'Caffeoylquinic acids. Acidity, some bitterness and astringency.' },
-    { id: 'roasty', name: 'Roasty aromatics', M: 0.7, speed: 0.5, fastQ: 0.5, Ea: 32, hT: 0.12, pP: 0.04, note: 'Less polar volatiles (roasty, smoky, earthy). Arrive late, favoured by heat and pressure.' },
-    { id: 'melanoidins', name: 'Melanoidins', M: 85, speed: 0.6, fastQ: 0.8, Ea: 30, hT: 0.10, pP: 0.04, note: 'Brown roast polymers. Body, colour, roast bitterness.' },
-    { id: 'harsh', name: 'Harsh bitters & astringents', M: 12, speed: 0.4, fastQ: 0.5, Ea: 38, hT: 0.18, pP: 0.04, note: 'Di-caffeoylquinic acids, lactones, phenylindanes. Slowest; dominate over-extraction.' },
+    { id: 'caffeine', name: 'Caffeine', M: 11.8, speed: 0.6, fastQ: 0.8, Ea: 12, hT: 0.0, acc: 0.95, pP: 0, note: 'Bitter, stimulant. Extracts a little slower than total solids in espresso.' },
+    { id: 'carbs', name: 'Sweet & body carbohydrates', M: 75, speed: 0.7, fastQ: 0.9, Ea: 15, hT: 0.0, acc: 0.62, pP: 0, note: 'Soluble polysaccharides and caramelised sugars. Roundness, body, perceived sweetness.' },
+    { id: 'bright', name: 'Bright aromatics', M: 0.8, speed: 2.0, fastQ: 1.2, Ea: 9, hT: 0.0, acc: 0.95, pP: 0, note: 'Polar volatiles (fruity, buttery, caramel notes). Peak very early.' },
+    { id: 'acids', name: 'Organic acids', M: 28, speed: 1.5, fastQ: 1.2, Ea: 7, hT: 0.0, acc: 0.97, pP: 0, note: 'Citric, malic, acetic, quinic. Very soluble, first out. Sourness and brightness.' },
+    { id: 'cga', name: 'Chlorogenic acids', M: 22, speed: 0.85, fastQ: 1.0, Ea: 13, hT: 0.0, acc: 0.93, pP: 0, note: 'Caffeoylquinic acids. Acidity, some bitterness and astringency.' },
+    { id: 'roasty', name: 'Roasty aromatics', M: 0.7, speed: 0.5, fastQ: 0.5, Ea: 19, hT: 0.06, acc: 0.75, pP: 0.04, note: 'Less polar volatiles (roasty, smoky, earthy). Arrive late, favoured by heat and pressure.' },
+    { id: 'melanoidins', name: 'Melanoidins', M: 85, speed: 0.6, fastQ: 0.8, Ea: 18, hT: 0.0, acc: 0.6, pP: 0.04, note: 'Brown roast polymers. Body, colour, roast bitterness.' },
+    { id: 'harsh', name: 'Harsh bitters & astringents', M: 12, speed: 0.4, fastQ: 0.5, Ea: 23, hT: 0.0, acc: 0.6, pP: 0.04, note: 'Di-caffeoylquinic acids, lactones, phenylindanes. Slowest; dominate over-extraction.' },
     // tracked for TDS, drawn as neutral "other"
-    { id: 'minerals', name: 'Minerals & other solubles', M: 45, speed: 1.5, fastQ: 1.2, Ea: 10, hT: 0.0, pP: 0, other: true },
-    { id: 'trig', name: 'Trigonelline', M: 7, speed: 1.1, fastQ: 1.1, Ea: 15, hT: 0.0, pP: 0, other: true },
-    { id: 'lipids', name: 'Lipids', M: 3, speed: 0.5, fastQ: 0.6, Ea: 30, hT: 0.10, pP: 0.06, other: true }
+    { id: 'minerals', name: 'Minerals & other solubles', M: 45, speed: 1.5, fastQ: 1.2, Ea: 6, hT: 0.0, acc: 0.95, pP: 0, other: true },
+    { id: 'trig', name: 'Trigonelline', M: 5.6, speed: 1.1, fastQ: 1.1, Ea: 9, hT: 0.0, acc: 0.97, pP: 0, other: true },
+    { id: 'lipids', name: 'Lipids', M: 3, speed: 0.5, fastQ: 0.6, Ea: 18, hT: 0.05, acc: 0.5, pP: 0.06, other: true }
   ];
 
   // ASSUMPTION: roast multipliers on extractable content, and on overall rate (darker = more porous, more soluble)
@@ -295,7 +314,8 @@ footer{color:var(--ink3);font-size:12.5px;padding:0 0 40px}
     dark: { rate: 1.15, M: { acids: 0.7, cga: 0.55, melanoidins: 1.2, harsh: 1.5, roasty: 1.4, bright: 0.7 } }
   };
 
-  var C_SAT = 212;      // g/L, solubles saturation used by Moroney / Cameron
+  var TUNE = { cSat: 400, resSlow: 120, tk: 20, ts: 1.2, cellLayer: 60, fines: 0.08, finesFine: 0.38, bedHold: 0.9, cells: 2 };
+  var C_SAT = 300;      // g/L. Set so the first espresso drops reach the ~25-30% w/w measured by Schmieder et al. (2023)
   var T_REF = 93;       // deg C
   var R_GAS = 8.314e-3; // kJ/mol/K
 
@@ -304,12 +324,13 @@ footer{color:var(--ink3);font-size:12.5px;padding:0 0 40px}
   }
   function clamp(x, a, b) { return Math.max(a, Math.min(b, x)); }
 
-  // Time scales fitted so that Moroney's fine/coarse grinds give ~1.2 s / 19 s (surface) and ~42 s / 270 s (kernel)
-  function tauSurface(d) { return 1.2 * Math.pow(d / 400, 3); }
-  function tauKernel(d) { return 42 * Math.pow(d / 400, 2); }
+  // Two time scales an order of magnitude apart, as measured by Moroney (2016). The kernel constant is fitted
+  // to Schmieder (2023) and Liang (2021); see the validation table on the page.
+  function tauSurface(d) { return TUNE.ts * Math.pow(d / 400, 3); }
+  function tauKernel(d) { return TUNE.tk * Math.pow(d / 400, 2); }
   // Share of solubles in broken surface cells + fines. ASSUMPTION: one ~30 um cell layer each side, plus 8% fines
-  function fastShare(d) { return clamp(1 - Math.pow(1 - Math.min(1, 60 / d), 3) + 0.08, 0.05, 0.9); }
-  // Extractable ceiling grows slightly for finer grinds (Moroney: ~28% coarse, ~32% fine)
+  function fastShare(d) { return clamp(1 - Math.pow(1 - Math.min(1, TUNE.cellLayer / d), 3) + TUNE.fines + TUNE.finesFine * clamp((850 - d) / 550, 0, 1), 0.05, 0.9); }
+  // Extractable ceiling grows slightly for finer grinds (Moroney: ~28% coarse, ~32% fine at exhaustion)
   function grindCeiling(d) { return clamp(1.07 - 0.00012 * d, 0.93, 1.06); }
 
   function buildKinetics(p) {
@@ -326,7 +347,8 @@ footer{color:var(--ink3);font-size:12.5px;padding:0 0 40px}
       var M = c.M * (roast.M[c.id] || 1) * ceil * gc;      // mg/g
       var f = clamp(phi * c.fastQ, 0.03, 0.95);
       return {
-        id: c.id, M: M, fast: f,
+        id: c.id, M: M, fast: f * c.acc, slow: (1 - f) * c.acc, res: 1 - c.acc,
+        kRes: c.speed * arr * roast.rate * pf / tk / TUNE.resSlow,
         kFast: c.speed * arr * roast.rate * agit * pf / ts,
         kSlow: c.speed * arr * roast.rate * pf / tk
       };
@@ -342,18 +364,18 @@ footer{color:var(--ink3);font-size:12.5px;padding:0 0 40px}
 
     var mu = viscosity(p.temp) / viscosity(T_REF);
     var method = p.method;
-    var N = method === 'espresso' ? 6 : 1;
+    var N = method === 'espresso' ? TUNE.cells : 1;
     var dt = method === 'espresso' ? 0.02 : 0.05;
-    var tMax = method === 'espresso' ? 60 : method === 'pourover' ? 420 : 600;
+    var tMax = p.tMax || (method === "espresso" ? 60 : method === "pourover" ? 420 : 600);
     var recEvery = method === 'espresso' ? 0.25 : 1;
 
     // solids per cell (g), fast and slow pools
-    var sF = [], sS = [], L = [];
+    var sF = [], sS = [], sR = [], L = [];
     for (k = 0; k < N; k++) {
-      sF.push(new Float64Array(n)); sS.push(new Float64Array(n)); L.push(new Float64Array(n));
+      sF.push(new Float64Array(n)); sS.push(new Float64Array(n)); sR.push(new Float64Array(n)); L.push(new Float64Array(n));
       for (i = 0; i < n; i++) {
         var tot = kin[i].M / 1000 * dose / N;
-        sF[k][i] = tot * kin[i].fast; sS[k][i] = tot * (1 - kin[i].fast);
+        sF[k][i] = tot * kin[i].fast; sS[k][i] = tot * kin[i].slow; sR[k][i] = tot * kin[i].res;
       }
     }
     var cup = new Float64Array(n), cupMass = 0;
@@ -367,9 +389,10 @@ footer{color:var(--ink3);font-size:12.5px;padding:0 0 40px}
       // ASSUMPTION (after Cameron et al.): below a pressure-dependent grind size, part of the bed clogs and water channels
       var chi = clamp(Math.sqrt(P / 9) * Math.pow(280 / d, 3) - 1, 0, 1) * (pi >= 3 ? 0.6 : 1);
       es = {
-        Vbed: 1.0 * dose, chi: chi, access: 1 - 0.3 * chi,
+        Vbed: TUNE.bedHold * dose, chi: chi, access: 1 - 0.3 * chi,
         // Darcy: Q ~ k(d) P / (mu L); k ~ d^2 (Kozeny-Carman); bed depth ~ dose. Calibrated to ~1.3 g/s at 300 um, 9 bar, 18 g
         Q0: 1.3 * Math.pow(d / 300, 2) * (P / 9) * (18 / dose) / mu * (1 + 0.5 * chi),
+        fixedFlow: p.fixedFlow || 0,
         fillRate: pi > 0 ? 4 : 6, pi: pi
       };
       out.channeling = chi;
@@ -394,7 +417,7 @@ footer{color:var(--ink3);font-size:12.5px;padding:0 0 40px}
         Qd: 3.0 * Math.pow(p.grind / 700, 2) / mu
       };
     }
-    if (es) for (k = 0; k < N; k++) for (i = 0; i < n; i++) { sF[k][i] *= es.access; sS[k][i] *= es.access; } // clogged zones are bypassed
+    if (es) for (k = 0; k < N; k++) for (i = 0; i < n; i++) { sF[k][i] *= es.access; sS[k][i] *= es.access; sR[k][i] *= es.access; } // clogged zones are bypassed
     var tauWet = method === 'espresso' ? 2 : (method === 'pourover' ? 8 : 10) / (p.agitation === 'high' ? 1.5 : p.agitation === 'low' ? 0.7 : 1);
 
     var t = 0, nextRec = 0, done = false, drainedAt = null, firstDrop = null;
@@ -410,8 +433,8 @@ footer{color:var(--ink3);font-size:12.5px;padding:0 0 40px}
         else {
           var extFrac = 0; // puck opens up as solids leave (ASSUMPTION)
           for (i = 0; i < n; i++) extFrac += cup[i];
-          extFrac /= (0.29 * dose);
-          Qout = es.Q0 * (1 + 0.5 * clamp(extFrac, 0, 1));
+          extFrac /= (0.22 * dose);
+          Qout = es.fixedFlow || es.Q0 * (1 + 0.5 * clamp(extFrac, 0, 1));
           Qin = Qout; phase = 'Extraction';
         }
       } else if (method === 'pourover') {
@@ -471,11 +494,12 @@ footer{color:var(--ink3);font-size:12.5px;padding:0 0 40px}
         for (k = 0; k < N; k++) {
           var Lk = L[k], ctot = 0;
           for (i = 0; i < n; i++) ctot += Lk[i];
-          var drive = Math.max(0, 1 - (ctot / Vcell * 1000) / C_SAT) * wet * gasPenalty;
+          var drive = Math.max(0, 1 - (ctot / Vcell * 1000) / TUNE.cSat) * wet * gasPenalty;
           for (i = 0; i < n; i++) {
             var a = Math.min(sF[k][i], kin[i].kFast * sF[k][i] * drive * dt);
             var b = Math.min(sS[k][i], kin[i].kSlow * sS[k][i] * drive * dt);
-            sF[k][i] -= a; sS[k][i] -= b; Lk[i] += a + b; dM[i] += a + b;
+            var c3 = Math.min(sR[k][i], kin[i].kRes * sR[k][i] * drive * dt);
+            sF[k][i] -= a; sS[k][i] -= b; sR[k][i] -= c3; Lk[i] += a + b + c3; dM[i] += a + b + c3;
           }
         }
       }
@@ -506,7 +530,7 @@ footer{color:var(--ink3);font-size:12.5px;padding:0 0 40px}
     return out;
   }
 
-  var api = { COMPOUNDS: COMPOUNDS, simulate: simulate, fastShare: fastShare, tauSurface: tauSurface, tauKernel: tauKernel, C_SAT: C_SAT };
+  var api = { COMPOUNDS: COMPOUNDS, simulate: simulate, fastShare: fastShare, tauSurface: tauSurface, tauKernel: tauKernel, C_SAT: C_SAT, TUNE: TUNE };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.CoffeeModel = api;
 })(typeof window !== 'undefined' ? window : this);
 </script>
@@ -537,15 +561,15 @@ function grindWord(p){var d=p.grind;return d<260?'Very fine espresso':d<340?'Esp
 
 var DEFAULTS = {
   espresso:{method:'espresso',dose:18,grind:300,temp:93,pressure:9,preinfusion:0,roast:'medium',agitation:'medium',_t:27},
-  pourover:{method:'pourover',dose:20,ratio:16,grind:650,temp:94,bloomWater:2.5,bloomTime:40,pours:3,pourEnd:120,agitation:'medium',roast:'medium',_t:1e9},
-  immersion:{method:'immersion',dose:30,ratio:16,grind:800,temp:94,agitation:'medium',roast:'medium',_t:240}
+  pourover:{method:'pourover',dose:20,ratio:16,grind:600,temp:94,bloomWater:2.5,bloomTime:40,pours:3,pourEnd:120,agitation:'medium',roast:'medium',_t:1e9},
+  immersion:{method:'immersion',dose:30,ratio:16,grind:700,temp:94,agitation:'medium',roast:'medium',_t:300}
 };
 var PRESETS = {
   espresso:[
     ['Classic 1:2',{}],
     ['Ristretto',{_t:17}],
     ['Lungo',{_t:42}],
-    ['Turbo shot',{dose:15,grind:380,pressure:6,_t:15}],
+    ['Turbo shot',{dose:15,grind:380,pressure:6,_t:20}],
     ['Too fine, choked',{grind:230,_t:30}],
     ['Light roast, hot',{roast:'light',temp:96,preinfusion:6,grind:280,_t:34}]
   ],
@@ -558,9 +582,9 @@ var PRESETS = {
     ['Many small pours',{pours:6,pourEnd:180,agitation:'high'}]
   ],
   immersion:[
-    ['French press, 4 min',{}],
+    ['French press, 5 min',{}],
     ['Long steep, 8 min',{_t:480}],
-    ['Cupping bowl',{dose:12,ratio:18,grind:700,_t:240}],
+    ['Cupping bowl',{dose:12,ratio:18,grind:800,_t:480}],
     ['Fine grind, 2 min',{grind:500,_t:120}]
   ]
 };
@@ -740,7 +764,7 @@ function drawBcc(){
 /* ---------- flavour heuristic ---------- */
 var BASE={},BASETOT=0;M.COMPOUNDS.forEach(function(c){BASE[c.id]=c.M;BASETOT+=c.M;});
 // how far ahead or behind each group runs in a balanced (about 20% yield) medium-roast cup, so that cup reads 5 on every bar
-var REF={acids:1.26,cga:1.04,caffeine:1.03,carbs:.97,melanoidins:.88,harsh:.62,bright:1.26,roasty:.65,lipids:.66};
+var REF={acids:1.40,cga:1.30,caffeine:1.19,carbs:.84,melanoidins:.76,harsh:.58,bright:1.38,roasty:.76,lipids:.55};
 function flavour(cup,tds,method){
   var tot=0,i;for(i=0;i<cup.length;i++)tot+=cup[i]; if(tot<=0)return null;
   var r=function(id){return Math.pow((cup[IDX[id]]/tot)/(BASE[id]/BASETOT)/(REF[id]||1),1.4);};
@@ -849,6 +873,48 @@ $('themeBtn').onclick=function(){setTheme(document.documentElement.getAttribute(
 var rz;window.addEventListener('resize',function(){clearTimeout(rz);rz=setTimeout(function(){drawStatic();drawDynamic();},120);});
 
 buildControls();run(true);
+
+/* ---------- validation against published data ---------- */
+function validate(){
+  var E={method:'espresso',dose:20,grind:300,temp:88,pressure:9,preinfusion:0,roast:'medium'};
+  function ext(o,x){var r={};for(var k in o)r[k]=o[k];for(k in x)r[k]=x[k];return r;}
+  function atMass(o,m){for(var i=0;i<o.cupMass.length;i++)if(o.cupMass[i]>=m)return i;return o.t.length-1;}
+  function tot(c){var s=0;for(var i=0;i<c.length;i++)s+=c[i];return s;}
+  function sch(x){var o=M.simulate(ext(E,x));return [20,40,60].map(function(m){var i=atMass(o,m),c=o.cup[i];return{tds:tot(c),caf:c[IDX.caffeine]*1e3,trig:c[IDX.trig]*1e3,peak:Math.max.apply(null,o.streamTds)};});}
+  var rows=[],c=sch({fixedFlow:1.9});
+  function row(study,q,meas,model,mv,sv){var worst=0;for(var i=0;i<mv.length;i++)worst=Math.max(worst,Math.abs(sv[i]-mv[i])/mv[i]);rows.push([study,q,meas,model,worst<=.07?'Close':worst<=.2?'Partly':'Off']);}
+  var S='Schmieder 2023. Espresso, 20 g, 1.9 mL/s, 88 °C';
+  var f1=function(a,d){return a.map(function(v){return v.toFixed(d);}).join(' / ');};
+  var v=c.map(function(x){return x.tds;});row(S,'Dissolved solids at 20 / 40 / 60 g out (g)','2.92 / 3.88 / 4.19',f1(v,2),[2.92,3.88,4.19],v);
+  v=c.map(function(x){return x.caf;});row(S,'Caffeine at 20 / 40 / 60 g out (mg)','129 / 184 / 207',f1(v,0),[129,184,207],v);
+  v=c.map(function(x){return x.trig;});row(S,'Trigonelline at 20 / 40 / 60 g out (mg)','76 / 98 / 105',f1(v,0),[76,98,105],v);
+  row(S,'Strength of the first drops (% TDS)','24.8 (fitted start value)',c[0].peak.toFixed(1),[24.8],[c[0].peak]);
+  var a=sch({fixedFlow:1.0,temp:87.3})[1].tds,b=sch({fixedFlow:2.8,temp:88.2})[1].tds;
+  row('Schmieder 2023. Slow (1.0) versus fast (2.8 mL/s) flow','Dissolved solids at 40 g out (g)','4.10 vs 3.81',a.toFixed(2)+' vs '+b.toFixed(2),[4.10,3.81],[a,b]);
+  a=sch({fixedFlow:1.9,temp:79.2})[1].tds;b=sch({fixedFlow:1.9,temp:96.7})[1].tds;
+  row('Schmieder 2023. Water at 79 versus 97 °C','Dissolved solids at 40 g out (g)','3.96 vs 4.01',a.toFixed(2)+' vs '+b.toFixed(2),[3.96,4.01],[a,b]);
+  // Smrke: 20 g in, 40 g out at 9 bar
+  function smrke(g){var o=M.simulate(ext(E,{grind:g,temp:93})),i=atMass(o,40);return{t:o.t[i],ey:o.ey[i]};}
+  var s1=smrke(450),s2=smrke(300);
+  row('Smrke 2024. Espresso, 20 g in, 40 g out, 9 bar','Yield of a fast shot (under 15 s)','17 to 18%',s1.ey.toFixed(1)+'% in '+s1.t.toFixed(0)+' s',[17.5],[s1.ey]);
+  row('Smrke 2024. Same recipe','Yield of a shot of about 30 s','19 to 20%',s2.ey.toFixed(1)+'% in '+s2.t.toFixed(0)+' s',[19.5],[s2.ey]);
+  // Cameron: peak at intermediate grind
+  var cg=[220,280,380].map(function(g){var o=M.simulate({method:'espresso',dose:20,grind:g,temp:92,pressure:6,preinfusion:0,roast:'medium'});return o.ey[atMass(o,40)];});
+  rows.push(['Cameron 2020. Espresso, 20 g in, 40 g out, 6 bar','Yield at a very fine, medium and coarse grind','Peaks at a middle grind, lower on both sides',f1(cg,1)+' %',(cg[1]>cg[0]&&cg[1]>cg[2])?'Close':'Off']);
+  // Ludwig thirds
+  var o=M.simulate({method:'espresso',dose:18,grind:300,temp:93,pressure:9,preinfusion:0,roast:'medium'}),t0=o.firstDrop;
+  function third(id){var j=IDX[id],cc=[8,16,24].map(function(d){return o.cup[nearest(o.t,t0+d)][j];});return [cc[0],cc[1]-cc[0],cc[2]-cc[1]].map(function(x){return 100*x/cc[2];});}
+  v=third('caffeine');row('Ludwig 2012. Espresso split into three 8 s fractions','Share of caffeine in each third (%)','72 / 18 / 10',f1(v,0),[72],[v[0]]);
+  v=third('harsh');row('Ludwig 2012. Same shot','Share of di-caffeoylquinic acids in each third (%)','50 / 30 / 20',f1(v,0),[50],[v[0]]);
+  // Liang immersion: dissolved yield
+  v=[580,800,1310].map(function(g){var im=M.simulate({method:'immersion',dose:20,ratio:15,grind:g,temp:94,agitation:'medium',roast:'medium',tMax:1200}),i=im.t.length-1;return 100*tot(im.cup[i])/im.cupMass[i]*300/20;});
+  rows.push(['Liang 2021. Full immersion, 1 : 15, 20 min','Total dissolved yield at 580 / 800 / 1310 µm (%)','21.5 on average, 19 to 23 across grinds',f1(v,1),(Math.min.apply(null,v)>=18.5&&Math.max.apply(null,v)<=23.5)?'Close':'Partly']);
+  a=[80,99].map(function(T){var im=M.simulate({method:'immersion',dose:20,ratio:15,grind:800,temp:T,agitation:'medium',roast:'medium',tMax:1800}),i=im.t.length-1;return 100*tot(im.cup[i])/im.cupMass[i];});
+  row('Liang 2021. Full immersion, 1 : 15, 80 versus 99 °C','Final strength (% TDS)','1.36 at both',a[0].toFixed(2)+' vs '+a[1].toFixed(2),[1.36,1.36],a);
+  var tb=$('valTable');
+  rows.forEach(function(r){var tr=el('tr');r.forEach(function(x,i){var td=el('td',null,i===4?({Close:'✓ ',Partly:'≈ ',Off:'✕ '}[x]+x):x);if(i<2)td.style.textAlign='left';if(i===0)td.style.color='var(--ink2)';tr.appendChild(td);});tb.appendChild(tr);});
+}
+setTimeout(validate,50);
 })();
 </script>
 </body>
